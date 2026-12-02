@@ -4,6 +4,7 @@ Small, focused agent skills published in the standard `skills/<slug>/SKILL.md` f
 
 This repository currently includes:
 
+- [`unlimited-svg`](skills/unlimited-svg/SKILL.md) converts raster artwork, charts, and diagrams into editable SVG with Baidu’s Unlimited-SVG model.
 - `foveate-images`, a skill for navigating dense images through deterministic string-addressed crops with a bundled PEP 723 Python script.
 - `understand-unfamiliar-json`, a skill for inspecting unknown JSON with `jqi` before writing `jq` filters, parsers, or transformations.
 - `simplify-codebase`, a skill for reviewing, planning and executing a cleanup pass: collapsing duplication, splitting files, deleting dead and unused code, shrinking the test suite, and running the pass through parallel worker agents.
@@ -26,6 +27,7 @@ npx skills add gauravmm/g9k-skills
 Install a specific skill in this repo:
 
 ```bash
+npx skills add gauravmm/g9k-skills --skill unlimited-svg
 npx skills add gauravmm/g9k-skills --skill foveate-images
 npx skills add gauravmm/g9k-skills --skill understand-unfamiliar-json
 npx skills add gauravmm/g9k-skills --skill simplify-codebase
