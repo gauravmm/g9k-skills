@@ -12,9 +12,9 @@ Apply the selected governance checks to the files below. Add a config key when a
 1. Read the repo first. An existing project already has a layout, and the job is to make the tooling fit it, not to move code.
 2. Get the current version of every pinned tool from the registry (`npm view`, `pip index versions`, `curl https://pypi.org/pypi/<name>/json`, the GitHub releases API). The versions written below are stale by the time you read them.
 3. Get the latest stable Python from `curl -s https://endoflife.date/api/python.json`. The first entry is the newest cycle. Read it, and do not answer from memory: a cycle ships every October, later than the assistant's knowledge cutoff.
-4. Write the files. Apply [python-project-governance](../python-project-governance/SKILL.md) to select and wire a local gate and its CI stage. Keep the standalone self-check for small projects. Use the pytest adapter only where pytest is in use. Merge the selected checks into the hook, CI and workflow examples below.
-5. Run `uvx ruff@<ver> check .`, `uvx ruff@<ver> format .`, `uvx pyright@<ver>`, then the self-check. Fix what they report before you hand back.
-6. Stage the files and run `uvx pre-commit@<ver> run --all-files`. Pre-commit only sees tracked files, so an unstaged scaffold reports a false pass.
+4. Write the files. Apply [python-project-governance](../python-project-governance/SKILL.md) to select and wire a local gate and its CI stage. Keep the standalone self-check for small projects. Use the pytest adapter only where pytest is in use. Merge the selected checks into the hook, CI and workflow examples below. Run `uv sync` to create `.venv` and include `uv.lock` in the commit.
+5. Run `uv run --locked ruff check .`, `uv run --locked ruff format .`, `uv run --locked pyright`, then the self-check. Fix what they report before you hand back.
+6. Stage the files and run `uv run --locked pre-commit run --all-files`. Pre-commit only sees tracked files, so an unstaged scaffold reports a false pass.
 
 ## The three Python versions
 
@@ -28,7 +28,7 @@ They answer different questions, so do not set them to the same number by reflex
 
 - One flat package at the root, named for the distribution with dashes as underscores. `viwoods-sync` gives `viwoods_sync/`. Hold to that and hatchling needs no build config beyond one line.
 - No `src/` and no workspace until a second distribution exists.
-- One test file at the root, run as `python3 test_<name>.py`. It uses `assert` and prints `ok`. Reach for pytest when fixtures or parametrization start to hurt, not before.
+- One test file at the root, run as `uv run --locked python test_<name>.py`. It uses `assert` and prints `ok`. Reach for pytest when fixtures or parametrization start to hurt, not before.
 - No runtime dependency without a reason that a few lines of stdlib cannot cover. Dev tools are pinned; runtime stays empty as long as it can.
 
 ## pyproject.toml
@@ -62,6 +62,8 @@ extend-select = ["I", "B", "UP"]
 include = ["<package>", "test_<name>.py"]
 typeCheckingMode = "strict"
 pythonVersion = "3.10"
+venvPath = "."
+venv = ".venv"
 ```
 
 ## .pre-commit-config.yaml
@@ -91,6 +93,7 @@ repos:
         args: [--wrap, "no", --number]
         additional_dependencies:
           - mdformat-gfm
+          - mdformat-frontmatter
   - repo: https://github.com/mit-d/check-unicode
     rev: v0.6.0
     hooks:
@@ -124,7 +127,7 @@ Take both, because they do different jobs. `markdownlint-cli2` is a linter: it e
 
 The order matters. markdownlint-cli2 fixes first, mdformat normalizes second, and mdformat wins any disagreement about layout. Reverse them and the two hooks rewrite each other on every run.
 
-mdformat needs `mdformat-gfm` before it will keep a table intact, and it flattens any dialect its parser does not model - MDX, Liquid tags, directive syntax. Reach for `--wrap no` unless the project wants reflowed prose. Among linters, `markdownlint-cli` is the same ruleset as cli2 with a weaker config story. `pymarkdown` is Python, which is worth taking only when a Node toolchain in the hook chain is unacceptable, and then remember `extensions.front-matter.enabled`, without which it reads a skill file's YAML header as a setext heading.
+Use `mdformat-frontmatter` to preserve YAML headers in skill files and `mdformat-gfm` to preserve tables. mdformat flattens any dialect its parser does not model - MDX, Liquid tags, directive syntax. Reach for `--wrap no` unless the project wants reflowed prose. Among linters, `markdownlint-cli` is the same ruleset as cli2 with a weaker config story. `pymarkdown` is Python, which is worth taking only when a Node toolchain in the hook chain is unacceptable, and then remember `extensions.front-matter.enabled`, without which it reads a skill file's YAML header as a setext heading.
 
 ## .github/workflows/ci.yml
 
@@ -142,14 +145,18 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: "3.14"
+      - name: Install locked dependencies
+        run: |
+          python -m pip install uv
+          uv sync --locked
       # Runs ruff and pyright from .pre-commit-config.yaml, so versions live in one place.
-      - uses: pre-commit/action@v3.0.1
+      - run: .venv/bin/pre-commit run --all-files --show-diff-on-failure
       - name: Self-check
-        run: python3 test_<name>.py
+        run: .venv/bin/python test_<name>.py
 ```
 
-CI must not duplicate the tool versions. If a fixture the self-check needs is gitignored, guard the step with a `[ -d <dir> ]` test that prints why it skipped. A silent skip reads as a pass.
+Run `uv sync --locked` before pre-commit so Pyright can resolve runtime dependencies in the project environment from its isolated hook. Run the self-check in that same project environment. If a fixture the self-check needs is gitignored, guard the step with a `[ -d <dir> ]` test that prints why it skipped. A silent skip reads as a pass.
 
 ## .gitignore
 
