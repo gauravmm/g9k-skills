@@ -5,14 +5,14 @@ description: Impose a standard shape on a Python project - uv, ruff, pyright str
 
 # python-project-scaffold
 
-Every file below is the whole thing, not a starting point. Add a config key when a run fails without it, never in advance.
+Apply the selected governance checks to the files below. Add a config key when a run fails without it, never in advance.
 
 ## Steps
 
 1. Read the repo first. An existing project already has a layout, and the job is to make the tooling fit it, not to move code.
 2. Get the current version of every pinned tool from the registry (`npm view`, `pip index versions`, `curl https://pypi.org/pypi/<name>/json`, the GitHub releases API). The versions written below are stale by the time you read them.
 3. Get the latest stable Python from `curl -s https://endoflife.date/api/python.json`. The first entry is the newest cycle. Read it, and do not answer from memory: a cycle ships every October, later than the assistant's knowledge cutoff.
-4. Write the files.
+4. Write the files. Apply [python-project-governance](../python-project-governance/SKILL.md) to select and wire a local gate and its CI stage. Keep the standalone self-check for small projects. Use the pytest adapter only where pytest is in use. Merge the selected checks into the hook, CI and workflow examples below.
 5. Run `uvx ruff@<ver> check .`, `uvx ruff@<ver> format .`, `uvx pyright@<ver>`, then the self-check. Fix what they report before you hand back.
 6. Stage the files and run `uvx pre-commit@<ver> run --all-files`. Pre-commit only sees tracked files, so an unstaged scaffold reports a false pass.
 
