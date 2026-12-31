@@ -61,6 +61,17 @@ Choose the smallest useful test set for the application's contracts and accepted
 - Run affected tests and the project's required checks. Collection errors, skipped checks and all-deselected runs do not count as successful execution.
 - Report accepted detection losses with the measurements. A green reduced suite does not prove unchanged coverage.
 
+### Profile a slow suite with a sampler that pauses
+
+To find where a multi-process suite spends its time, wrap it in a sampling profiler that follows child processes (`py-spy record --subprocesses`) at a low rate, 20 samples a second.
+
+- Do not pass `--nonblocking`. The "Errors" py-spy counts are thread stacks it failed to read, because the process kept running while its memory was read; each is one lost sample. They do not touch the command, its exit status or its test results.
+- The losses are not random. Measured on one suite (10 workers, six runs each way, alternating): with `--nonblocking` 8-18% as many errors as samples, 2,675 to 3,264 a run; without it 2 to 13 a run. The functions at the top were the same either way, but the own time of a function that sits in a C extension read about a third too high (6.9% against 5.0%).
+- A stack misread without an error is worse: one of the six `--nonblocking` runs recorded raw memory as function names, line breaks included, and its output no longer parsed.
+- Pausing cost no measurable time at that rate: 194 s against 197 s and 260 s against 264 s in the two least loaded pairs. Measure again before using a much higher rate.
+- py-spy needs permission to read the process. Under Yama `ptrace_scope` 1 it may read its own descendants without root, so make it the ancestor of the command instead of attaching to it.
+- On a shared machine record the load beside each wall-clock figure and alternate the variants; the spread between runs of one variant (194 to 392 s here) exceeded any difference between them.
+
 ## Optional: iterative pruning and local rule discovery
 
 Use this procedure for a large suite or when local retention rules need evidence. It is unnecessary for an ordinary test addition or small edit.
